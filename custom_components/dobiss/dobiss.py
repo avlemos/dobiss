@@ -111,13 +111,17 @@ class DobissSystem:
         """Disconnect from the connected Dobiss system."""
         _LOGGER.info("Disconnecting from Dobiss system")
         try:
-            if self.socket:
-                self.socket.close()
-        except socket.error as e:
+            if self._writer is not None:
+                self._writer.close()
+        except OSError as e:
             _LOGGER.error(f"Dobiss socket error {str(e)}")
         finally:
-            self.socket = None
+            self._reader = None
+            self._writer = None
             self._connected = False
+            # Bytes left over from a previous connection would misalign every
+            # following response, so never carry them over.
+            self.recvBuffer = bytearray()
 
     async def sendData(self, data):
         """Send data to a Dobiss system.
@@ -139,7 +143,7 @@ class DobissSystem:
 
     async def reconnect(self, data):
         _LOGGER.info("Dobiss for the reconnect")
-        await self.disconnect()
+        self.disconnect()
         await self.connect()
         if data:
             await self.sendData(data)
@@ -162,13 +166,21 @@ class DobissSystem:
                 if received_data:
                     self.recvBuffer += received_data
                 else:
-                    # Peer closed the connection.
-                    numRetries += 1
-                    await asyncio.sleep(RETRY_DELAY)
+                    # Peer closed the connection: no more data will arrive.
+                    _LOGGER.error("Dobiss closed the connection while receiving data")
+                    self.disconnect()
+                    return bytearray()
 
             except OSError as e:
                 _LOGGER.error(f"Dobiss socket error while receiving data: {str(e)}")
+                self.disconnect()
                 return bytearray()
+
+        if len(self.recvBuffer) < totalSize:
+            # Incomplete response: drop it rather than letting it shift the
+            # next response.
+            self.recvBuffer = bytearray()
+            return bytearray()
 
         # We first receive the original packet back
         # TODO Actually check the content
@@ -321,14 +333,18 @@ class DobissSystem:
 
     async def requestStatus(self, moduleAddr, moduleType, outputCount):
         """Request the status of all outputs of a module."""
+        async with self._lock:
+            await self._requestStatusUnlocked(moduleAddr, moduleType, outputCount)
+
+    async def _requestStatusUnlocked(self, moduleAddr, moduleType, outputCount):
+        """Request the status of all outputs of a module. Caller must hold self._lock."""
 
         # Request the status
         data = bytearray.fromhex(
             "AF 01 " + f"{moduleType.value:02x}" + f"{moduleAddr:02x}" + " 00 00 00 01 00 FF FF FF FF FF FF AF")
 
-        async with self._lock:
-            await self.sendData(data)
-            statusData = await self.receiveResponse(len(data), 16)
+        await self.sendData(data)
+        statusData = await self.receiveResponse(len(data), 16)
 
         if len(statusData) != 16:
             _LOGGER.error(f"Invalid data received trying to import module: received {len(statusData)} bytes instead of 16")
@@ -351,6 +367,21 @@ class DobissSystem:
 
         for moduleAddr, module in self.modules.items():
             await self.requestStatus(module['address'], module['type'], module['outputCount'])
+
+    async def pollAllStatus(self):
+        """Connect, request the status of all outputs, and disconnect again.
+
+        The whole cycle holds the lock, so an action can never use the
+        connection while the poll is opening or closing it.
+        """
+        async with self._lock:
+            await self.connect()
+            try:
+                for moduleAddr, module in self.modules.items():
+                    await self._requestStatusUnlocked(module['address'], module['type'], module['outputCount'])
+            finally:
+                # Release the connection so other clients (e.g. the Dobiss Pro app) can use the controller
+                self.disconnect()
 
     class Action(IntEnum):
         """The type of action."""
@@ -383,24 +414,25 @@ class DobissSystem:
         releases it afterwards if we established it here.
         """
         _LOGGER.debug("sendAction")
-        established_here = False
-        if not self.connected:
-            await self.connect()
-            established_here = True
-        try:
-            # Send the request header
-            headerData = bytearray.fromhex("AF 02 FF " + f"{moduleAddr:02x}" + " 00 00 08 01 08 FF FF FF FF FF FF AF")
-            await self.sendData(headerData)
+        async with self._lock:
+            established_here = False
+            if not self.connected:
+                await self.connect()
+                established_here = True
+            try:
+                # Send the request header
+                headerData = bytearray.fromhex("AF 02 FF " + f"{moduleAddr:02x}" + " 00 00 08 01 08 FF FF FF FF FF FF AF")
+                await self.sendData(headerData)
 
-            # Note: no additional data is sent back
-            self.receiveResponse(len(headerData), 0)
+                # Note: no additional data is sent back, but the echo must be consumed
+                await self.receiveResponse(len(headerData), 0)
 
-            # Send the request data
-            requestData = bytes((moduleAddr, outputIndex, action.value, delayOn, delayOff, int(value), softDim, red))
-            await self.sendData(requestData)
+                # Send the request data
+                requestData = bytes((moduleAddr, outputIndex, action.value, delayOn, delayOff, int(value), softDim, red))
+                await self.sendData(requestData)
 
-            # Note: no additional data is sent back
-            self.receiveResponse(len(requestData), 0)
-        finally:
-            if established_here:
-                self.disconnect()
+                # Note: no additional data is sent back, but the echo must be consumed
+                await self.receiveResponse(len(requestData), 0)
+            finally:
+                if established_here:
+                    self.disconnect()

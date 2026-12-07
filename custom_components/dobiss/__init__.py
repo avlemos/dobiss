@@ -195,11 +195,6 @@ class DobissDataUpdateCoordinator(DataUpdateCoordinator):
         async with async_timeout.timeout(10):
             # Connect, poll, and disconnect to avoid holding the controller exclusively
             _LOGGER.debug("Requesting all statuses...")
-            await self.dobiss.connect()
-            try:
-                await self.dobiss.requestAllStatus()
-            finally:
-                # Ensure we release the connection for other apps
-                self.dobiss.disconnect()
+            await self.dobiss.pollAllStatus()
             _LOGGER.debug("Requesting all statuses done")
             return self.dobiss.values
