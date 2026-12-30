@@ -5,7 +5,7 @@ from .dobiss import DobissSystem
 from .const import DOMAIN
 # import asyncio
 
-from homeassistant.components.light import ColorMode, ATTR_BRIGHTNESS, LightEntity, LightEntityFeature
+from homeassistant.components.light import ColorMode, ATTR_BRIGHTNESS, LightEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,12 +42,6 @@ class HomeAssistantDobissLight(CoordinatorEntity, LightEntity):
     @property
     def _is_dimmer(self):
         return self.dobiss.modules[self._light['moduleAddress']]['type'] != DobissSystem.ModuleType.Relais
-
-    @property
-    def supported_features(self):
-        # Brightness is not a feature flag in HA; it is declared via supported_color_modes
-        # Only expose valid feature flags here.
-        return LightEntityFeature.FLASH | LightEntityFeature.TRANSITION
 
     @property
     def unique_id(self):

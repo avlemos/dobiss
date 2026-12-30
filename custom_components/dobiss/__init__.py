@@ -43,6 +43,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     async def handle_importInstallation(call):
         _LOGGER.info("Importing Dobiss installation via service call")
         await coordinator.importInstallation()
+        # Refresh immediately so re-imported states show up without waiting
+        # for the next scheduled poll.
+        await coordinator.async_request_refresh()
 
     hass.services.async_register(DOMAIN, "importInstallation", handle_importInstallation)
 
