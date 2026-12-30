@@ -2,53 +2,19 @@
 import asyncio
 from datetime import timedelta
 import logging
-# import voluptuous as vol
+
 import async_timeout
 
 from .dobiss import DobissSystem
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
-# from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-# import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, PLATFORMS, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL
+from .const import DOMAIN, PLATFORMS, DEFAULT_SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
-
-
-# Validation of the user's configuration
-# PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend({
-#    vol.Required(CONF_HOST): cv.string,
-#    vol.Optional(CONF_PORT, default=DEFAULT_PORT): cv.port,
-#    vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): cv.positive_int,
-# })
-
-
-async def async_setup(hass: HomeAssistant, config: dict):
-    """Set up the Dobiss component from YAML."""
-
-    # TODO Implement this
-    return True
-
-
-#    # If no settings are found, use config flow
-#    if config.get(DOMAIN) is None:
-#        return True
-#    
-#    host = config[DOMAIN].get(CONF_HOST)
-#    port = config[DOMAIN].get(CONF_PORT, DEFAULT_PORT)
-#    update_interval = timedelta(seconds=config[DOMAIN].get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
-#
-#    # We need a host
-#    if not host:
-#        return False
-#
-#    success = await setupCoordinator(hass, host, port, update_interval)
-#
-#    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
@@ -124,12 +90,34 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
         )
     )
 
+    if not unload_ok:
+        return False
+
     cfg = hass.data.get(DOMAIN)
     _LOGGER.debug(f"{DOMAIN} hass data: {cfg}")
-    if unload_ok and cfg and cfg.get(entry.entry_id):
+
+    # The coordinator and the importInstallation service are shared between
+    # entries (single-coordinator limitation in setupCoordinator), so only
+    # tear them down when no other Dobiss entry is still loaded.
+    other_loaded = [
+        e
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if e.entry_id != entry.entry_id and e.state == ConfigEntryState.LOADED
+    ]
+    if not other_loaded and cfg is not None:
+        coordinator = cfg.get("coordinator")
+        if coordinator is not None:
+            # Release the controller connection and stop the polling schedule.
+            coordinator.dobiss.disconnect()
+            await coordinator.async_shutdown()
+            cfg.pop("coordinator", None)
+        if hass.services.has_service(DOMAIN, "importInstallation"):
+            hass.services.async_remove(DOMAIN, "importInstallation")
+
+    if cfg and cfg.get(entry.entry_id):
         cfg.pop(entry.entry_id)
 
-    return unload_ok
+    return True
 
 
 async def setupCoordinator(hass, host, port, update_interval):
