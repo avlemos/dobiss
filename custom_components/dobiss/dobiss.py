@@ -217,8 +217,18 @@ class DobissSystem:
     async def importFullInstallation(self):
         """Import the installation, all modules, their outputs and their status."""
 
-        # Import installation
-        await self.importInstallation()
+        # Import the installation list first; if the controller doesn't answer,
+        # keep the last known configuration instead of wiping it.
+        if not await self.importInstallation():
+            return
+
+        # Start from a clean slate so a re-import (e.g. via the importInstallation
+        # service) replaces the previous configuration instead of appending to
+        # it. Rebind instead of mutating: coordinator.data may still reference
+        # the previous values dict until the next refresh.
+        self.modules = {}
+        self.outputs = []
+        self.values = {}
 
         # Import modules
         for moduleAddr in self.availableModules:
@@ -230,7 +240,7 @@ class DobissSystem:
             await self.requestStatus(module['address'], module['type'], module['outputCount'])
 
     async def importInstallation(self):
-        """Import the installation."""
+        """Import the installation. Returns True if the controller answered correctly."""
         data = bytearray.fromhex("AF 0B 00 00 30 00 10 01 10 FF FF FF FF FF FF AF")
 
         async with self._lock:
@@ -240,7 +250,7 @@ class DobissSystem:
         if len(installationData) != 16:
             _LOGGER.error(
                 f"Invalid data received trying to import installation: received {len(installationData)} bytes instead of 16")
-            return
+            return False
 
         # Parse the installation
         self.availableModules = []
@@ -255,6 +265,7 @@ class DobissSystem:
                 self.availableModules.append(channelAddr)
 
         _LOGGER.debug("Available modules: " + str(self.availableModules))
+        return True
 
     class ModuleType(IntEnum):
         """The type of module."""
@@ -452,3 +463,31 @@ class DobissSystem:
             finally:
                 if established_here:
                     self.disconnect()
+
+
+async def async_can_connect(host: str, port: int, attempts: int = 2) -> bool:
+    """Return True if host:port accepts a connection and answers a Dobiss query.
+
+    Used by the config and options flows to validate input before saving.
+    Retries once to ride out a collision with an ongoing poll — the controller
+    serves one connection at a time.
+    """
+    for attempt in range(attempts):
+        system = DobissSystem(host, port)
+        try:
+            # Single connect attempt, bounded by CONNECT_TIMEOUT (no retry loop).
+            await system.connect_logic()
+            # Bound the query so a non-Dobiss host that accepts TCP but never
+            # answers can't stall the flow for the full receive-retry cycle.
+            # A real controller answers in milliseconds.
+            if await asyncio.wait_for(system.importInstallation(), 3):
+                return True
+        except OSError:
+            # Includes TimeoutError: unreachable host, refused connection, or a
+            # firewalled host that drops the SYN.
+            pass
+        finally:
+            system.disconnect()
+        if attempt < attempts - 1:
+            await asyncio.sleep(1)
+    return False
