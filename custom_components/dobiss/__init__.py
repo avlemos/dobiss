@@ -40,14 +40,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     # Register service to re-import installation
     coordinator = hass.data[DOMAIN]["coordinator"]
 
-    async def handle_importInstallation(call):
+    async def handle_import_installation(call):
         _LOGGER.info("Importing Dobiss installation via service call")
         await coordinator.importInstallation()
         # Refresh immediately so re-imported states show up without waiting
         # for the next scheduled poll.
         await coordinator.async_request_refresh()
 
-    hass.services.async_register(DOMAIN, "importInstallation", handle_importInstallation)
+    hass.services.async_register(DOMAIN, "import_installation", handle_import_installation)
 
     # Listen for options updates to adjust polling interval without re-adding
     async def _update_listener(hass: HomeAssistant, updated_entry: ConfigEntry):
@@ -94,7 +94,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     cfg = hass.data.get(DOMAIN)
     _LOGGER.debug(f"{DOMAIN} hass data: {cfg}")
 
-    # The coordinator and the importInstallation service are shared between
+    # The coordinator and the import_installation service are shared between
     # entries (single-coordinator limitation in setupCoordinator), so only
     # tear them down when no other Dobiss entry is still loaded.
     other_loaded = [
@@ -109,8 +109,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
             coordinator.dobiss.disconnect()
             await coordinator.async_shutdown()
             cfg.pop("coordinator", None)
-        if hass.services.has_service(DOMAIN, "importInstallation"):
-            hass.services.async_remove(DOMAIN, "importInstallation")
+        if hass.services.has_service(DOMAIN, "import_installation"):
+            hass.services.async_remove(DOMAIN, "import_installation")
 
     if cfg and cfg.get(entry.entry_id):
         cfg.pop(entry.entry_id)

@@ -1,5 +1,5 @@
 # Services for Dobiss Domotics
 
-importInstallation:
+import_installation:
   name: Import Dobiss installation
   description: Re-imports modules, outputs and names from the Dobiss controller and refreshes entity states.
