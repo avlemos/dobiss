@@ -1,6 +1,7 @@
 {
   "domain": "dobiss",
   "name": "Dobiss Domotics",
+  "categories": ["hubs_protocols.building_automation", "lighting.lighting_systems"],
   "codeowners": ["@OpenJeDi", "@avlemos"],
   "config_flow": true,
   "dependencies": [],
