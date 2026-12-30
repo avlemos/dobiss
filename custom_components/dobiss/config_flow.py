@@ -1,6 +1,6 @@
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL
-from .const import DOMAIN, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL
+from .const import DOMAIN, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, MIN_SCAN_INTERVAL
 import voluptuous as vol
 
 # Config GUI
@@ -53,7 +53,7 @@ class DobissOptionsFlowHandler(config_entries.OptionsFlow):
         data_schema = {
             vol.Required(CONF_HOST, default=current_host): str,
             vol.Optional(CONF_PORT, default=current_port): int,
-            vol.Optional(CONF_SCAN_INTERVAL, default=current_scan): int,
+            vol.Optional(CONF_SCAN_INTERVAL, default=current_scan): vol.All(int, vol.Range(min=MIN_SCAN_INTERVAL)),
         }
         return self.async_show_form(step_id="init", data_schema=vol.Schema(data_schema))
 
@@ -82,7 +82,7 @@ async def setupStep(flow, user_input, check_unique=True, step_name="user"):
     data_schema = {
         vol.Required(CONF_HOST): str,
         vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
-        vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): int
+        vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(int, vol.Range(min=MIN_SCAN_INTERVAL))
     }
 
     return flow.async_show_form(step_id=step_name, data_schema=vol.Schema(data_schema))
