@@ -32,12 +32,15 @@ class DobissConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return DobissOptionsFlowHandler(config_entry)
+        return DobissOptionsFlowHandler()
 
 
 class DobissOptionsFlowHandler(config_entries.OptionsFlow):
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self.config_entry = config_entry
+    """Handle the Dobiss options flow.
+
+    Do not assign self.config_entry in __init__: since HA 2024.11 it is a
+    read-only property that only resolves after the flow is initialized.
+    """
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:

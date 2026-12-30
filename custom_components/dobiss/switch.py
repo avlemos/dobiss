@@ -44,8 +44,8 @@ class HomeAssistantDobissPlug(CoordinatorEntity, SwitchEntity):
         return "{}.{}".format(self._plug['moduleAddress'], self._plug['index'])
 
     @property
-    def device_extra_attributes(self):
-        """Return device specific state attributes."""
+    def extra_state_attributes(self):
+        """Return state specific attributes."""
         return self._plug
     
     @property

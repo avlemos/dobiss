@@ -9,6 +9,7 @@ from enum import IntEnum
 RECV_SIZE = 1024
 MAX_NUM_RETRIES = 10
 TIMEOUT = 1  # We can use a short timeout on the LAN
+CONNECT_TIMEOUT = 5  # Bound the TCP connect attempt; a dropped SYN would otherwise hang for minutes
 RETRY_DELAY = 1  # Set the delay between retries in seconds
 
 _LOGGER = logging.getLogger(__name__)
@@ -103,7 +104,12 @@ class DobissSystem:
 
     async def connect_logic(self):
         _LOGGER.info(f"Connecting to Dobiss system at IP {self.host} and port {self.port}")
-        self._reader, self._writer = await asyncio.open_connection(self.host, self.port)
+        # Bound the connect attempt: a firewalled host that drops SYN packets
+        # would otherwise hang until the OS TCP timeout (minutes). TimeoutError
+        # is an OSError subclass, so connect()'s retry loop handles it.
+        self._reader, self._writer = await asyncio.wait_for(
+            asyncio.open_connection(self.host, self.port), CONNECT_TIMEOUT
+        )
         self._connected = True
         _LOGGER.info("Connected to Dobiss system.")
 
@@ -161,7 +167,9 @@ class DobissSystem:
 
         while (len(self.recvBuffer) < totalSize) and (numRetries < MAX_NUM_RETRIES) and self._reader is not None:
             try:
-                received_data = await self._reader.read(RECV_SIZE)
+                # Bound each read so a silent controller cannot hang the caller
+                # forever (e.g. a light toggle, which has no coordinator timeout).
+                received_data = await asyncio.wait_for(self._reader.read(RECV_SIZE), TIMEOUT)
 
                 if received_data:
                     self.recvBuffer += received_data
@@ -170,6 +178,14 @@ class DobissSystem:
                     _LOGGER.error("Dobiss closed the connection while receiving data")
                     self.disconnect()
                     return bytearray()
+
+            except TimeoutError:
+                # No data within TIMEOUT: count the attempt and retry; the
+                # incomplete response is dropped once MAX_NUM_RETRIES is hit.
+                numRetries += 1
+                _LOGGER.debug(
+                    f"Timeout waiting for response data (attempt {numRetries}/{MAX_NUM_RETRIES})"
+                )
 
             except OSError as e:
                 _LOGGER.error(f"Dobiss socket error while receiving data: {str(e)}")

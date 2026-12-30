@@ -54,8 +54,8 @@ class HomeAssistantDobissLight(CoordinatorEntity, LightEntity):
         return f"{self._light['moduleAddress']}.{self._light['index']}"
 
     @property
-    def device_extra_attributes(self):
-        """Return device specific state attributes."""
+    def extra_state_attributes(self):
+        """Return state specific attributes."""
         return self._light
 
     @property

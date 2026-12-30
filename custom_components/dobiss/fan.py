@@ -44,8 +44,8 @@ class HomeAssistantDobissFan(CoordinatorEntity, FanEntity):
         return "{}.{}".format(self._fan['moduleAddress'], self._fan['index'])
 
     @property
-    def device_extra_attributes(self):
-        """Return device specific state attributes."""
+    def extra_state_attributes(self):
+        """Return state specific attributes."""
         return self._fan
     
     @property
