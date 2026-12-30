@@ -1,3 +1,4 @@
+[![Open in My Home Assistant](https://img.shields.io/badge/Open%20in-My%20Home%20Assistant-41BDF5.svg?logo=homeassistant&logocolor=white)](https://my.home-assistant.io/redirect/hacs_repository/?owner=avlemos&repository=dobiss&category=integration)
 [![HACS Compliance](https://github.com/avlemos/dobiss/actions/workflows/validate.yaml/badge.svg "HACS Compliance")]([https://www.markdownguide.org](https://github.com/avlemos/dobiss/actions/workflows/validate.yaml))
 [![Validate with hassfest](https://github.com/avlemos/dobiss/actions/workflows/hassfest.yaml/badge.svg "hassfest Compliance")]([https://www.markdownguide.org](https://github.com/avlemos/dobiss/actions/workflows/hassfest.yaml)) 
 
