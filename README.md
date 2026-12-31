@@ -7,6 +7,31 @@
 This is a project for [Home Assistant](https://github.com/home-assistant) which enables you to connect to your [Dobiss Ambience PRO](https://products.dobiss.com/nl/onze-oplossingen/per-gamma/ambiance-pro) system, by using the **DO5437** module, which makes a bridge betweent the CAN bus that Dobiss provides, and your network, via an RJ45 interface.
 
 
+# Installation
+
+## via HACS or the Marketplace
+
+Search for **Dobiss Domotics** in **HACS → Integrations** (Home Assistant
+before 2026.11) or in the **Marketplace** (Home Assistant 2026.11+), click
+**Install** / **Download**, and restart Home Assistant. Then add the integration via
+**Settings → Devices & Services → Add Integration** → **Dobiss Domotics**.
+
+You can also click the **Open in My Home Assistant** badge at the top of this page.
+
+<!-- ha-marketplace:exclude-start -->
+## via HACS as a custom repository
+
+Use this if you installed before the integration joined the default catalog, or
+to track development between releases:
+
+1. Add this repository to HACS as a **custom repository**:
+   **HACS → Integrations → ⋮ → Custom repositories**, paste the repository URL,
+   category **Integration**, and add.
+2. Click **Install**.
+3. Restart Home Assistant.
+4. **Settings → Devices & Services → Add Integration** → **Dobiss Domotics**.
+<!-- ha-marketplace:exclude-end -->
+
 # Usage
 With this, you can check the state of the lights, and toggle them. There are other uses for the Dobiss system, but the only hardware I have are the lights, so if you find anything broken outside of lights, feel free to do a PR.
 
